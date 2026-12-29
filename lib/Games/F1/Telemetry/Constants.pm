@@ -4,56 +4,166 @@ use strict;
 use warnings;
 use Exporter 'import';
 
-my %EVENT;
-my @PACKET;
+use constant {
+    PACKET_MOTION               => 0,
+    PACKET_SESSION              => 1,
+    PACKET_LAP_DATA             => 2,
+    PACKET_EVENT                => 3,
+    PACKET_PARTICIPANTS         => 4,
+    PACKET_CAR_SETUPS           => 5,
+    PACKET_CAR_TELEMETRY        => 6,
+    PACKET_CAR_STATUS           => 7,
+    PACKET_FINAL_CLASSIFICATION => 8,
+    PACKET_LOBBY_INFO           => 9,
+    PACKET_CAR_DAMAGE           => 10,
+    PACKET_SESSION_HISTORY      => 11,
+    PACKET_TYRE_SETS            => 12,
+    PACKET_MOTION_EX            => 13,
+    PACKET_TIME_TRIAL           => 14,
+    PACKET_LAP_POSITIONS        => 15,
+    PACKET_CAR_TELEMETRY_2      => 16,
+};
 
-BEGIN {
-    @PACKET = qw(
-        motion session lap_data event participants car_setups car_telemetry
-        car_status final_classification lobby_info car_damage session_history
-        tyre_sets motion_ex time_trial lap_positions car_telemetry_2
-    );
+use constant {
+    EVENT_SESSION_STARTED      => 'SSTA',
+    EVENT_SESSION_ENDED        => 'SEND',
+    EVENT_FASTEST_LAP          => 'FTLP',
+    EVENT_RETIREMENT           => 'RTMT',
+    EVENT_DRS_ENABLED          => 'DRSE',
+    EVENT_DRS_DISABLED         => 'DRSD',
+    EVENT_TEAM_MATE_IN_PITS    => 'TMPT',
+    EVENT_CHEQUERED_FLAG       => 'CHQF',
+    EVENT_RACE_WINNER          => 'RCWN',
+    EVENT_PENALTY_ISSUED       => 'PENA',
+    EVENT_SPEED_TRAP_TRIGGERED => 'SPTP',
+    EVENT_START_LIGHTS         => 'STLG',
+    EVENT_LIGHTS_OUT           => 'LGOT',
+    EVENT_DRIVE_THROUGH_SERVED => 'DTSV',
+    EVENT_STOP_GO_SERVED       => 'SGSV',
+    EVENT_FLASHBACK            => 'FLBK',
+    EVENT_BUTTON_STATUS        => 'BUTN',
+    EVENT_RED_FLAG             => 'RDFL',
+    EVENT_OVERTAKE             => 'OVTK',
+    EVENT_SAFETY_CAR           => 'SCAR',
+    EVENT_COLLISION            => 'COLL',
+};
 
-    %EVENT = (
-        SESSION_STARTED      => [SSTA => 'Session Started'],
-        SESSION_ENDED        => [SEND => 'Session Ended'],
-        FASTEST_LAP          => [FTLP => 'Fastest Lap'],
-        RETIREMENT           => [RTMT => 'Retirement'],
-        DRS_ENABLED          => [DRSE => 'DRS enabled'],
-        DRS_DISABLED         => [DRSD => 'DRS disabled'],
-        TEAM_MATE_IN_PITS    => [TMPT => 'Team mate in pits'],
-        CHEQUERED_FLAG       => [CHQF => 'Chequered flag'],
-        RACE_WINNER          => [RCWN => 'Race Winner'],
-        PENALTY_ISSUED       => [PENA => 'Penalty Issued'],
-        SPEED_TRAP_TRIGGERED => [SPTP => 'Speed Trap Triggered'],
-        START_LIGHTS         => [STLG => 'Start lights'],
-        LIGHTS_OUT           => [LGOT => 'Lights out'],
-        DRIVE_THROUGH_SERVED => [DTSV => 'Drive through served'],
-        STOP_GO_SERVED       => [SGSV => 'Stop go served'],
-        FLASHBACK            => [FLBK => 'Flashback'],
-        BUTTON_STATUS        => [BUTN => 'Button status'],
-        RED_FLAG             => [RDFL => 'Red Flag'],
-        OVERTAKE             => [OVTK => 'Overtake'],
-        SAFETY_CAR           => [SCAR => 'Safety Car'],
-        COLLISION            => [COLL => 'Collision'],
-    );
-}
+our %PACKET_TYPE = (
+    PACKET_MOTION()               => 'motion',
+    PACKET_SESSION()              => 'session',
+    PACKET_LAP_DATA()             => 'lap_data',
+    PACKET_EVENT()                => 'event',
+    PACKET_PARTICIPANTS()         => 'participants',
+    PACKET_CAR_SETUPS()           => 'car_setups',
+    PACKET_CAR_TELEMETRY()        => 'car_telemetry',
+    PACKET_CAR_STATUS()           => 'car_status',
+    PACKET_FINAL_CLASSIFICATION() => 'final_classification',
+    PACKET_LOBBY_INFO()           => 'lobby_info',
+    PACKET_CAR_DAMAGE()           => 'car_damage',
+    PACKET_SESSION_HISTORY()      => 'session_history',
+    PACKET_TYRE_SETS()            => 'tyre_sets',
+    PACKET_MOTION_EX()            => 'motion_ex',
+    PACKET_TIME_TRIAL()           => 'time_trial',
+    PACKET_LAP_POSITIONS()        => 'lap_positions',
+    PACKET_CAR_TELEMETRY_2()      => 'car_telemetry_2',
+);
 
-use constant {map { ('PACKET_' . uc $PACKET[$_] => $_) } 0 .. $#PACKET};
+our %PACKET_ID = reverse %PACKET_TYPE;
 
-our %PACKET_TYPE = map { $_ => $PACKET[$_] } 0 .. $#PACKET;
-our %PACKET_ID   = reverse %PACKET_TYPE;
+our %EVENT_NAME = (
+    EVENT_SESSION_STARTED()      => 'EVENT_SESSION_STARTED',
+    EVENT_SESSION_ENDED()        => 'EVENT_SESSION_ENDED',
+    EVENT_FASTEST_LAP()          => 'EVENT_FASTEST_LAP',
+    EVENT_RETIREMENT()           => 'EVENT_RETIREMENT',
+    EVENT_DRS_ENABLED()          => 'EVENT_DRS_ENABLED',
+    EVENT_DRS_DISABLED()         => 'EVENT_DRS_DISABLED',
+    EVENT_TEAM_MATE_IN_PITS()    => 'EVENT_TEAM_MATE_IN_PITS',
+    EVENT_CHEQUERED_FLAG()       => 'EVENT_CHEQUERED_FLAG',
+    EVENT_RACE_WINNER()          => 'EVENT_RACE_WINNER',
+    EVENT_PENALTY_ISSUED()       => 'EVENT_PENALTY_ISSUED',
+    EVENT_SPEED_TRAP_TRIGGERED() => 'EVENT_SPEED_TRAP_TRIGGERED',
+    EVENT_START_LIGHTS()         => 'EVENT_START_LIGHTS',
+    EVENT_LIGHTS_OUT()           => 'EVENT_LIGHTS_OUT',
+    EVENT_DRIVE_THROUGH_SERVED() => 'EVENT_DRIVE_THROUGH_SERVED',
+    EVENT_STOP_GO_SERVED()       => 'EVENT_STOP_GO_SERVED',
+    EVENT_FLASHBACK()            => 'EVENT_FLASHBACK',
+    EVENT_BUTTON_STATUS()        => 'EVENT_BUTTON_STATUS',
+    EVENT_RED_FLAG()             => 'EVENT_RED_FLAG',
+    EVENT_OVERTAKE()             => 'EVENT_OVERTAKE',
+    EVENT_SAFETY_CAR()           => 'EVENT_SAFETY_CAR',
+    EVENT_COLLISION()            => 'EVENT_COLLISION',
+);
 
-use constant {map { ("EVENT_$_" => $EVENT{$_}[0]) } keys %EVENT};
-
-our %EVENT_NAME        = map { $EVENT{$_}[0] => "EVENT_$_" } keys %EVENT;
-our %EVENT_DESCRIPTION = map { $EVENT{$_}[0] => $EVENT{$_}[1] } keys %EVENT;
+our %EVENT_DESCRIPTION = (
+    EVENT_SESSION_STARTED()      => 'Session Started',
+    EVENT_SESSION_ENDED()        => 'Session Ended',
+    EVENT_FASTEST_LAP()          => 'Fastest Lap',
+    EVENT_RETIREMENT()           => 'Retirement',
+    EVENT_DRS_ENABLED()          => 'DRS enabled',
+    EVENT_DRS_DISABLED()         => 'DRS disabled',
+    EVENT_TEAM_MATE_IN_PITS()    => 'Team mate in pits',
+    EVENT_CHEQUERED_FLAG()       => 'Chequered flag',
+    EVENT_RACE_WINNER()          => 'Race Winner',
+    EVENT_PENALTY_ISSUED()       => 'Penalty Issued',
+    EVENT_SPEED_TRAP_TRIGGERED() => 'Speed Trap Triggered',
+    EVENT_START_LIGHTS()         => 'Start lights',
+    EVENT_LIGHTS_OUT()           => 'Lights out',
+    EVENT_DRIVE_THROUGH_SERVED() => 'Drive through served',
+    EVENT_STOP_GO_SERVED()       => 'Stop go served',
+    EVENT_FLASHBACK()            => 'Flashback',
+    EVENT_BUTTON_STATUS()        => 'Button status',
+    EVENT_RED_FLAG()             => 'Red Flag',
+    EVENT_OVERTAKE()             => 'Overtake',
+    EVENT_SAFETY_CAR()           => 'Safety Car',
+    EVENT_COLLISION()            => 'Collision',
+);
 
 our %EXPORT_TAGS = (
-    packet => [(map { 'PACKET_' . uc } @PACKET), qw(%PACKET_TYPE %PACKET_ID)],
-    event  => [(map {"EVENT_$_"} keys %EVENT),   qw(%EVENT_NAME %EVENT_DESCRIPTION)]
+    packet => [qw(%PACKET_TYPE %PACKET_ID
+        PACKET_MOTION
+        PACKET_SESSION
+        PACKET_LAP_DATA
+        PACKET_EVENT
+        PACKET_PARTICIPANTS
+        PACKET_CAR_SETUPS
+        PACKET_CAR_TELEMETRY
+        PACKET_CAR_STATUS
+        PACKET_FINAL_CLASSIFICATION
+        PACKET_LOBBY_INFO
+        PACKET_CAR_DAMAGE
+        PACKET_SESSION_HISTORY
+        PACKET_TYRE_SETS
+        PACKET_MOTION_EX
+        PACKET_TIME_TRIAL
+        PACKET_LAP_POSITIONS
+        PACKET_CAR_TELEMETRY_2
+    )],
+    event => [qw(%EVENT_NAME %EVENT_DESCRIPTION
+        EVENT_SESSION_STARTED
+        EVENT_SESSION_ENDED
+        EVENT_FASTEST_LAP
+        EVENT_RETIREMENT
+        EVENT_DRS_ENABLED
+        EVENT_DRS_DISABLED
+        EVENT_TEAM_MATE_IN_PITS
+        EVENT_CHEQUERED_FLAG
+        EVENT_RACE_WINNER
+        EVENT_PENALTY_ISSUED
+        EVENT_SPEED_TRAP_TRIGGERED
+        EVENT_START_LIGHTS
+        EVENT_LIGHTS_OUT
+        EVENT_DRIVE_THROUGH_SERVED
+        EVENT_STOP_GO_SERVED
+        EVENT_FLASHBACK
+        EVENT_BUTTON_STATUS
+        EVENT_RED_FLAG
+        EVENT_OVERTAKE
+        EVENT_SAFETY_CAR
+        EVENT_COLLISION
+    )]
 );
-our @EXPORT_OK = map { @{$_} } values %EXPORT_TAGS;
+
+our @EXPORT_OK = (@{$EXPORT_TAGS{packet}}, @{$EXPORT_TAGS{event}});
 
 1;
 
