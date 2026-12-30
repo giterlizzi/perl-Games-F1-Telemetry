@@ -9,7 +9,7 @@ use Games::F1::Telemetry;
 use Games::F1::Telemetry::Constants qw(:packet :event);
 
 my %EVENT = map { $_ => lc($EVENT_NAME{$_} =~ s/^EVENT_//r) } keys %EVENT_NAME;
-my %TYPE  = map { $_ => 1 } keys %PACKET_ID, values %EVENT, qw(packet session_change error);
+my %TYPE  = map { $_ => 1 } keys %PACKET_ID, values %EVENT, qw(raw packet session_change error);
 
 sub new {
     my ($class, %params) = @_;
@@ -46,6 +46,11 @@ sub on_change {
 
 sub parse {
     my ($self, $datagram) = @_;
+
+    for my $cb ($self->_callbacks('raw')) {
+        $self->_call(undef, $cb, $datagram);
+    }
+
     return $self->_call(undef, sub { $self->{parser}->parse($datagram) });
 }
 
@@ -147,6 +152,9 @@ Register a callback. C<$type> is one of:
 
 =item * C<packet>, for every packet
 
+=item * C<raw>, for every datagram, before it is decoded. The callback receives the
+original bytes, even if they are not a valid packet
+
 =item * C<session_change>, when a packet has a different session UID from the
 previous ones. The callback receives the new UID and the packet
 
@@ -157,8 +165,8 @@ previous ones. The callback receives the new UID and the packet
 The callback receives the packet, except where noted. More callbacks can be
 registered for the same type: they are called in order of registration.
 
-For each packet, C<session_change> callbacks run first, then those for the packet
-type, the event and C<packet>.
+For each datagram, C<raw> callbacks run first, then C<session_change>, then those
+for the packet type, the event and C<packet>.
 
 Return the source. Croak if the type is unknown.
 
@@ -179,8 +187,8 @@ Read the available packets and call the callbacks. Implemented by the subclasses
 
 =item $source->parse($datagram)
 
-Decode a datagram, like L<Games::F1::Telemetry/parse>, without calling the packet
-callbacks. Decoding errors go to the C<error> callbacks, if any.
+Call the C<raw> callbacks and decode a datagram, like L<Games::F1::Telemetry/parse>.
+The other callbacks are called by C<emit>. Decoding errors go to the C<error> callbacks, if any.
 
 =item $source->emit($packet, $callback)
 
@@ -250,7 +258,7 @@ dies stops C<dispatch> with an exception.
 
 With at least one, the error is passed to the C<error> callbacks and the source
 goes on with the next callback or packet. They receive the error and the packet,
-C<undef> if the datagram was not decoded. An C<error> callback that dies is not
+C<undef> if the datagram was not decoded or the callback is a C<raw> one. An C<error> callback that dies is not
 caught.
 
 

@@ -31,8 +31,9 @@ for my $format (2022 .. 2026) {
     $source->on(fastest_lap    => sub { push @got, 'fastest ' . $_[0]->code });
     $source->on(chequered_flag => sub { push @got, 'flag' });
     $source->on(packet         => sub { push @got, 'packet' });
+    $source->on(raw            => sub { push @got, 'raw' });
     $event->('FTLP', $format);
-    is_deeply \@got, ['event', 'fastest FTLP', 'packet'], "$format: events by name";
+    is_deeply \@got, ['raw', 'event', 'fastest FTLP', 'packet'], "$format: events by name";
 
     $source = Games::F1::Telemetry::Source->new;
     @got    = ();
@@ -71,6 +72,12 @@ for my $format (2022 .. 2026) {
     @got = ();
     is $source->parse(substr datagram('FTLP', $format), 0, -11), undef, "$format: a bad datagram is skipped";
     like "@got", qr/^Invalid event size.* no packet$/, "$format: and reported";
+
+    my @datagrams = (datagram('FTLP', $format), substr(datagram('FTLP', $format), 0, -11), 'x' x 40);
+    my @raw;
+    $source->on(raw => sub { push @raw, $_[0] });
+    $source->parse($_) for @datagrams;
+    is_deeply \@raw, \@datagrams, "$format: raw gets the original bytes, even if invalid";
 }
 
 my $source = Games::F1::Telemetry::Source->new;
